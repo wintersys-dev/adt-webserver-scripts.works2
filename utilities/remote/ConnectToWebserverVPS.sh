@@ -1,0 +1,72 @@
+#!/bin/sh
+#: Name:        ConnectToWebserverVPS.sh
+#: Purpose:     Connect to the Webserver Server machine (linux)
+#: Author:      Peter Winter
+#: Date:        16/12/2026
+#: Version:     1.0
+#:
+#: Usage:       ConnectToWebserverVPS.sh [options]
+#:              ConnectToWebserverVPS.sh [-h|--help]
+###################################################################################
+# License Agreement:
+# This file is part of The Wintersys Agile Deployment Toolkit.
+# The Agile Deployment Toolkit is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+# The Agile Deployment Toolkit is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+# You should have received a copy of the GNU General Public License
+# along with The Agile Deployment Toolkit.  If not, see <http://gnu.org>.
+if [ -r /home/homedir.dat ]
+then
+	HOME="$(cat /home/homedir.dat)"
+	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+
+	if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
+	then
+		"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
+		exit 0
+	fi
+
+fi
+
+command="${1}"
+arg="${2}"
+arg1="${3}"
+arg2="${4}"
+arg3="${5}"
+
+SERVER_USER="$(${HOME}/utilities/config/ExtractConfigValue.sh 'SERVERUSER')"
+SSH_PORT="$(${HOME}/utilities/config/ExtractConfigValue.sh 'SSHPORT')"
+ALGORITHM="$(${HOME}/utilities/config/ExtractConfigValue.sh 'ALGORITHM')"
+BUILD_IDENTIFIER="$(${HOME}/utilities/config/ExtractConfigValue.sh 'BUILDIDENTIFIER')"
+
+ips="$(${HOME}/services/datastore/config/wrapper/ListFromDatastore.sh "config" "webserverips/*")"
+
+if [ ! -f ${HOME}/.ssh/id_${ALGORITHM}_AGILE_DEPLOYMENT_BUILD_KEY_${BUILD_IDENTIFIER} ]
+then
+	"${ECHO}" "Not authorised to connect, private key not present"
+	exit
+fi
+
+if [ "${ips}" != "" ]
+then
+	for ip in ${ips}
+	do
+		"${ECHO}" "Do you want to connect to webserver with ip address ${ip} (Y|N)"
+		read response
+		if [ "$(${ECHO} 'Y y' | "${GREP}" ${response})" != "" ]
+		then
+			if [ "${command}" != "" ]
+			then
+				"${SSH}" -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no -i ${HOME}/.ssh/id_${ALGORITHM}_AGILE_DEPLOYMENT_BUILD_KEY_${BUILD_IDENTIFIER} -p ${SSH_PORT} ${SERVER_USER}@${ip} "${command}" "${arg}" "${arg1}" "${arg2}" "${arg3}"
+			else
+				"${SSH}" -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no -i ${HOME}/.ssh/id_${ALGORITHM}_AGILE_DEPLOYMENT_BUILD_KEY_${BUILD_IDENTIFIER} -p ${SSH_PORT} ${SERVER_USER}@${ip}
+			fi
+			exit
+		fi
+	done
+fi
